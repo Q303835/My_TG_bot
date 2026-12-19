@@ -35,10 +35,23 @@ echo
 echo "前提: 已在 BotFather 建好 bot；不要和青龙通知共用同一个 bot。"
 echo
 
+# 已装过则读旧配置作默认，重新部署不用重填
+env_old() { grep -o "Environment=$1=[^ ]*" "$SERVICE_FILE" 2>/dev/null | head -1 | cut -d= -f3-; }
+OLD_TOKEN="$(env_old BOT_TOKEN || true)"
+OLD_MODE="$(env_old VERIFY_MODE || true)"
+OLD_CAPTCHA="$(env_old CAPTCHA_MAX || true)"
+OLD_WELCOME="$(env_old WELCOME_DELETE_SECONDS || true)"
+[ -n "$OLD_TOKEN" ] && echo "检测到已部署，回车即保留原 Token 和原设置。"
+
 # 1. Token（隐藏输入）
 while true; do
-  read -rsp "请输入 Bot Token（输入不显示）: " BOT_TOKEN
+  if [ -n "$OLD_TOKEN" ]; then
+    read -rsp "请输入 Bot Token（输入不显示，回车保留原 Token）: " BOT_TOKEN
+  else
+    read -rsp "请输入 Bot Token（输入不显示）: " BOT_TOKEN
+  fi
   echo
+  BOT_TOKEN="${BOT_TOKEN:-$OLD_TOKEN}"
   [ -n "$BOT_TOKEN" ] && break
   echo "Token 不能为空"
 done
@@ -48,19 +61,20 @@ echo
 echo "验证模式:"
 echo "  1) 私信验证（审核卡片 + 私信答题，推荐）"
 echo "  2) 群内验证（进群禁言出题）"
-read -rp "请选择 [1]: " MODE_CHOICE
-case "${MODE_CHOICE:-1}" in
+if [ "$OLD_MODE" = "group" ]; then MODE_DEFAULT=2; else MODE_DEFAULT=1; fi
+read -rp "请选择 [$MODE_DEFAULT]: " MODE_CHOICE
+case "${MODE_CHOICE:-$MODE_DEFAULT}" in
   2) VERIFY_MODE="group" ;;
   *) VERIFY_MODE="private" ;;
 esac
 
 # 3. 算术题范围
-read -rp "算术题最大数（两个数相加）[25]: " CAPTCHA_MAX
-CAPTCHA_MAX="${CAPTCHA_MAX:-25}"
+read -rp "算术题最大数（两个数相加）[${OLD_CAPTCHA:-25}]: " CAPTCHA_MAX
+CAPTCHA_MAX="${CAPTCHA_MAX:-${OLD_CAPTCHA:-25}}"
 
 # 4. 欢迎语删除秒数
-read -rp "欢迎语自动删除秒数（0=不删）[10]: " WELCOME_DELETE_SECONDS
-WELCOME_DELETE_SECONDS="${WELCOME_DELETE_SECONDS:-10}"
+read -rp "欢迎语自动删除秒数（0=不删）[${OLD_WELCOME:-10}]: " WELCOME_DELETE_SECONDS
+WELCOME_DELETE_SECONDS="${WELCOME_DELETE_SECONDS:-${OLD_WELCOME:-10}}"
 
 echo
 echo "模式=$VERIFY_MODE 算术题最大数=$CAPTCHA_MAX 欢迎语删除=${WELCOME_DELETE_SECONDS}s"
@@ -106,7 +120,9 @@ EOF
 chmod 600 "$SERVICE_FILE"
 
 systemctl daemon-reload
-systemctl enable --now tg-guard
+systemctl enable tg-guard >/dev/null 2>&1 || true
+# 必须 restart：enable --now 对已运行的服务不会重启，改的模式/Token 不生效
+systemctl restart tg-guard
 sleep 3
 
 echo
