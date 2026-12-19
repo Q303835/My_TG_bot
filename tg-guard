@@ -1,0 +1,42 @@
+#!/bin/bash
+# TG 群管机器人管理工具：tg-guard [命令]，不带命令进菜单
+SVC=tg-guard
+DIR=/opt/tg-guard
+UNIT=/etc/systemd/system/tg-guard.service
+
+status()  { systemctl status $SVC --no-pager -l | head -15; }
+log()     { journalctl -u $SVC -n 50 --no-pager; }
+follow()  { journalctl -u $SVC -f; }
+restart() { systemctl restart $SVC && sleep 2 && journalctl -u $SVC -n 3 --no-pager; }
+start()   { systemctl enable --now $SVC && sleep 2 && journalctl -u $SVC -n 3 --no-pager; }
+stop()    { systemctl stop $SVC && echo "已停止（开机仍自启，彻底关用 tg-guard off）"; }
+off()     { systemctl disable --now $SVC && echo "已停止并取消开机自启"; }
+config()  { ${EDITOR:-nano} $UNIT && systemctl daemon-reload && restart; }
+edit()    { cp $DIR/tg_group_guard.py $DIR/tg_group_guard.py.bak-$(date +%Y%m%d%H%M)
+            ${EDITOR:-nano} $DIR/tg_group_guard.py && restart; }
+backup()  { cp $DIR/tg_group_guard.py $DIR/tg_group_guard.py.bak-$(date +%Y%m%d%H%M)
+            ls -lt $DIR/*.bak-* | head -5; }
+restore() { ls -lt $DIR/*.bak-* 2>/dev/null || { echo "没有备份"; return; }
+            read -p "输入要恢复的备份文件名（回车取消）: " f
+            [ -n "$f" ] && cp "$DIR/$f" $DIR/tg_group_guard.py && restart; }
+
+case "$1" in
+  status) status;; log) log;; follow) follow;; restart) restart;;
+  start) start;; stop) stop;; off) off;; config) config;;
+  edit) edit;; backup) backup;; restore) restore;;
+  "")
+    while true; do
+      echo "=== TG 群管机器人 ==="
+      systemctl is-active $SVC >/dev/null && echo "状态: 运行中" || echo "状态: 已停止"
+      echo "1 状态  2 最近日志  3 实时日志  4 重启  5 启动"
+      echo "6 停止  7 改配置    8 改代码    9 备份  0 恢复备份  q 退出"
+      read -p "选择: " c
+      case "$c" in
+        1) status;; 2) log;; 3) follow;; 4) restart;; 5) start;;
+        6) stop;; 7) config;; 8) edit;; 9) backup;; 0) restore;;
+        q) break;; *) echo "无效选择";;
+      esac
+      echo
+    done;;
+  *) echo "用法: tg-guard [status|log|follow|restart|start|stop|off|config|edit|backup|restore]，不带参数进菜单";;
+esac

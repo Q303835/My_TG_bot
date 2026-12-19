@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# TG 群管机器人一键部署（交互式）
+# 用法: bash install.sh
+set -euo pipefail
+
+REPO_RAW="https://raw.githubusercontent.com/Q303835/My_TG_bot/main"
+INSTALL_DIR="/opt/tg-guard"
+SERVICE_FILE="/etc/systemd/system/tg-guard.service"
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "请用 root 运行: sudo bash install.sh"
+  exit 1
+fi
+command -v python3 >/dev/null || { echo "缺少 python3，请先安装"; exit 1; }
+command -v curl >/dev/null || { echo "缺少 curl，请先安装"; exit 1; }
+
+echo "=== TG 群管机器人部署 ==="
+echo "前提: 已在 BotFather 建好 bot；不要和青龙通知共用同一个 bot。"
+echo
+
+# 1. Token（隐藏输入）
+while true; do
+  read -rsp "请输入 Bot Token（输入不显示）: " BOT_TOKEN
+  echo
+  [ -n "$BOT_TOKEN" ] && break
+  echo "Token 不能为空"
+done
+
+# 2. 验证模式
+echo
+echo "验证模式:"
+echo "  1) 私信验证（审核卡片 + 私信答题，推荐）"
+echo "  2) 群内验证（进群禁言出题）"
+read -rp "请选择 [1]: " MODE_CHOICE
+case "${MODE_CHOICE:-1}" in
+  2) VERIFY_MODE="group" ;;
+  *) VERIFY_MODE="private" ;;
+esac
+
+# 3. 算术题范围
+read -rp "算术题最大数（两个数相加）[25]: " CAPTCHA_MAX
+CAPTCHA_MAX="${CAPTCHA_MAX:-25}"
+
+# 4. 欢迎语删除秒数
+read -rp "欢迎语自动删除秒数（0=不删）[10]: " WELCOME_DELETE_SECONDS
+WELCOME_DELETE_SECONDS="${WELCOME_DELETE_SECONDS:-10}"
+
+echo
+echo "模式=$VERIFY_MODE 算术题最大数=$CAPTCHA_MAX 欢迎语删除=${WELCOME_DELETE_SECONDS}s"
+read -rp "确认部署？[Y/n]: " CONFIRM
+case "${CONFIRM:-Y}" in
+  n|N) echo "已取消"; exit 0 ;;
+esac
+
+# 下载脚本（本地有就用本地）
+mkdir -p "$INSTALL_DIR"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -f "$SCRIPT_DIR/tg_group_guard.py" ]; then
+  cp "$SCRIPT_DIR/tg_group_guard.py" "$INSTALL_DIR/"
+  [ -f "$SCRIPT_DIR/tg-guard" ] && cp "$SCRIPT_DIR/tg-guard" /usr/local/bin/tg-guard
+  [ -f "$SCRIPT_DIR/README.md" ] && cp "$SCRIPT_DIR/README.md" "$INSTALL_DIR/"
+else
+  curl -fsSL "$REPO_RAW/tg_group_guard.py" -o "$INSTALL_DIR/tg_group_guard.py"
+  curl -fsSL "$REPO_RAW/tg-guard" -o /usr/local/bin/tg-guard
+  curl -fsSL "$REPO_RAW/README.md" -o "$INSTALL_DIR/README.md" || true
+fi
+chmod +x /usr/local/bin/tg-guard
+
+# 备份旧 service
+[ -f "$SERVICE_FILE" ] && cp "$SERVICE_FILE" "$SERVICE_FILE.bak-$(date +%Y%m%d%H%M%S)"
+
+cat > "$SERVICE_FILE" <<EOF
+[Unit]
+Description=TG group guard
+After=network.target
+
+[Service]
+Environment=BOT_TOKEN=$BOT_TOKEN
+Environment=VERIFY_MODE=$VERIFY_MODE
+Environment=CAPTCHA_MAX=$CAPTCHA_MAX
+Environment=WELCOME_DELETE_SECONDS=$WELCOME_DELETE_SECONDS
+ExecStart=/usr/bin/python3 $INSTALL_DIR/tg_group_guard.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+chmod 600 "$SERVICE_FILE"
+
+systemctl daemon-reload
+systemctl enable --now tg-guard
+sleep 3
+
+echo
+if systemctl is-active --quiet tg-guard; then
+  echo "✅ 部署成功，服务运行中"
+  journalctl -u tg-guard -n 3 --no-pager || true
+else
+  echo "❌ 服务没起来，看日志: journalctl -u tg-guard -n 20"
+  exit 1
+fi
+
+echo
+echo "下一步: 把 bot 拉进群设管理员，勾「删除消息」+「封禁用户/限制成员」+「通过链接邀请用户」，"
+echo "群设置开启「批准新成员」。管理命令: tg-guard（菜单）/ tg-guard log / tg-guard restart"
