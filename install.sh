@@ -14,7 +14,24 @@ fi
 command -v python3 >/dev/null || { echo "缺少 python3，请先安装"; exit 1; }
 command -v curl >/dev/null || { echo "缺少 curl，请先安装"; exit 1; }
 
-echo "=== TG 群管机器人部署 ==="
+echo "=== TG 群管机器人 ==="
+echo "  1) 安装 / 重新部署"
+echo "  2) 卸载"
+read -rp "请选择 [1]: " ACTION
+if [ "${ACTION:-1}" = "2" ]; then
+  read -rp "确认卸载？将停止服务并删除 $INSTALL_DIR 和管理命令 [y/N]: " CONFIRM
+  case "${CONFIRM:-N}" in
+    y|Y) ;;
+    *) echo "已取消"; exit 0 ;;
+  esac
+  systemctl disable --now tg-guard 2>/dev/null || true
+  rm -f "$SERVICE_FILE" /usr/local/bin/tg-guard
+  rm -rf "$INSTALL_DIR"
+  systemctl daemon-reload
+  echo "✅ 已卸载。记得去群里把 bot 管理员移除。"
+  exit 0
+fi
+echo
 echo "前提: 已在 BotFather 建好 bot；不要和青龙通知共用同一个 bot。"
 echo
 
@@ -102,5 +119,11 @@ else
 fi
 
 echo
-echo "下一步: 把 bot 拉进群设管理员，勾「删除消息」+「封禁用户/限制成员」+「通过链接邀请用户」，"
-echo "群设置开启「批准新成员」。管理命令: tg-guard（菜单）/ tg-guard log / tg-guard restart"
+echo "=== TG 端设置步骤 ==="
+echo "1. BotFather: /mybots 选你的 bot -> Bot Settings -> Group Privacy -> Turn off（防刷屏要读群消息）"
+echo "2. 把 bot 拉进群，设为管理员，勾「删除消息」+「封禁用户/限制成员」+「通过链接邀请用户」"
+echo "3. 群设置 -> 管理员/权限 -> 开启「批准新成员」（新成员需批准才能加入）"
+echo "4. 用小号点邀请链接申请入群测试验证流程"
+echo
+echo "管理命令: tg-guard（菜单）/ tg-guard log / tg-guard restart"
+echo "卸载: 重新运行本脚本选 2"
