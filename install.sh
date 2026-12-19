@@ -120,7 +120,7 @@ fi
 
 echo
 echo "=== TG 端设置步骤 ==="
-echo "1. BotFather: /mybots 选你的 bot -> Bot Settings -> Group Privacy -> Turn off（防刷屏要读群消息）"
+echo "1. BotFather 的 Group Privacy 保持默认即可（管理员 bot 能收所有群消息）"
 echo "2. 把 bot 拉进群，设为管理员，勾「删除消息」+「封禁用户/限制成员」+「通过链接邀请用户」"
 echo "3. 群设置 -> 管理员/权限 -> 开启「批准新成员」（新成员需批准才能加入）"
 echo "4. 用小号点邀请链接申请入群测试验证流程"

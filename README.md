@@ -66,7 +66,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Q303835/My_TG_bot/main/insta
 
 ### TG 端设置步骤
 
-1. **BotFather**：`/mybots` 选你的 bot → Bot Settings → Group Privacy → **Turn off**（防刷屏需要读群消息；改完要把 bot 移出群再拉回来才生效）。
+1. BotFather 的 Group Privacy 保持默认开启即可：bot 设为群管理员后能收到所有群消息，防刷屏照常生效，不用关、不用移出再拉回。
 2. 把 bot 拉进群，设为**管理员**，勾「删除消息」+「封禁用户/限制成员」+「通过链接邀请用户」。
 3. 群设置 → 开启**「批准新成员」**（新成员需批准才能加入）。
 4. 用小号点邀请链接申请入群，测试验证流程。
